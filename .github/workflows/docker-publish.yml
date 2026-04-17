@@ -1,0 +1,64 @@
+name: GHCR 이미지 빌드 & 푸시
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+
+    # GITHUB_TOKEN 쓰기 권한 부여
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      # ─────────────────────────────────────
+      # STEP 1. 코드 체크아웃
+      # ─────────────────────────────────────
+      - name: 코드 체크아웃
+        uses: actions/checkout@v4
+
+      # ─────────────────────────────────────
+      # STEP 2. GHCR 로그인
+      # ─────────────────────────────────────
+      - name: GHCR 로그인
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # ─────────────────────────────────────
+      # STEP 3. 이미지 태그 자동 생성
+      # ─────────────────────────────────────
+      - name: 이미지 메타데이터 설정
+        uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/myapp
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+
+      # ─────────────────────────────────────
+      # STEP 4. 빌드 & GHCR 푸시
+      # ─────────────────────────────────────
+      - name: 빌드 & 푸시
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+
+      # ─────────────────────────────────────
+      # STEP 5. 결과 출력
+      # ─────────────────────────────────────
+      - name: 업로드 완료 출력
+        run: |
+          echo "✅ 업로드 완료!"
+          echo "🐳 이미지 주소:"
+          echo "   ghcr.io/${{ github.repository_owner }}/myapp:latest"
+          echo "   ghcr.io/${{ github.repository_owner }}/myapp:sha-$(git rev-parse --short HEAD)"
